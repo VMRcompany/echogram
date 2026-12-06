@@ -152,4 +152,103 @@
       });
     });
   }
+
+  function isSnowSeason(date) {
+    var month = date.getMonth() + 1;
+    var day = date.getDate();
+    if (month === 12) return day >= 3;
+    if (month === 1 || month === 2) return true;
+    return false;
+  }
+
+  if (isSnowSeason(new Date()) && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    var canvas = document.createElement("canvas");
+    canvas.className = "snow-layer";
+    canvas.setAttribute("aria-hidden", "true");
+    document.body.appendChild(canvas);
+    document.body.classList.add("snow-on");
+
+    var ctx = canvas.getContext("2d");
+    var flakes = [];
+    var width = 0;
+    var height = 0;
+    var running = true;
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    function flakeCount() {
+      return Math.max(48, Math.min(140, Math.round((width * height) / 14000)));
+    }
+
+    function makeFlake(spawnTop) {
+      var size = 1.2 + Math.random() * 3.8;
+      return {
+        x: Math.random() * width,
+        y: spawnTop ? -20 - Math.random() * height * 0.2 : Math.random() * height,
+        r: size,
+        speed: 0.45 + size * 0.35 + Math.random() * 0.8,
+        drift: (Math.random() - 0.5) * 0.55,
+        wobble: Math.random() * Math.PI * 2,
+        wobbleSpeed: 0.01 + Math.random() * 0.02,
+        alpha: 0.35 + Math.random() * 0.55
+      };
+    }
+
+    function resize() {
+      width = window.innerWidth;
+      height = window.innerHeight;
+      canvas.width = Math.floor(width * dpr);
+      canvas.height = Math.floor(height * dpr);
+      canvas.style.width = width + "px";
+      canvas.style.height = height + "px";
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      var count = flakeCount();
+      if (flakes.length === 0) {
+        for (var i = 0; i < count; i++) flakes.push(makeFlake(false));
+      } else if (flakes.length < count) {
+        while (flakes.length < count) flakes.push(makeFlake(true));
+      } else if (flakes.length > count) {
+        flakes.length = count;
+      }
+    }
+
+    function draw() {
+      if (!running) return;
+      ctx.clearRect(0, 0, width, height);
+      for (var i = 0; i < flakes.length; i++) {
+        var flake = flakes[i];
+        flake.wobble += flake.wobbleSpeed;
+        flake.y += flake.speed;
+        flake.x += flake.drift + Math.sin(flake.wobble) * 0.35;
+        if (flake.y - flake.r > height) {
+          flake.y = -10 - Math.random() * 40;
+          flake.x = Math.random() * width;
+        }
+        if (flake.x < -20) flake.x = width + 10;
+        if (flake.x > width + 20) flake.x = -10;
+        ctx.beginPath();
+        ctx.fillStyle = "rgba(255, 255, 255," + flake.alpha + ")";
+        ctx.arc(flake.x, flake.y, flake.r, 0, Math.PI * 2);
+        ctx.fill();
+        if (flake.r > 2.6) {
+          ctx.beginPath();
+          ctx.fillStyle = "rgba(255, 255, 255," + Math.min(0.95, flake.alpha + 0.2) + ")";
+          ctx.arc(flake.x - flake.r * 0.2, flake.y - flake.r * 0.2, flake.r * 0.35, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      window.requestAnimationFrame(draw);
+    }
+
+    resize();
+    window.addEventListener("resize", resize, { passive: true });
+    document.addEventListener("visibilitychange", function () {
+      if (document.hidden) {
+        running = false;
+      } else if (!running) {
+        running = true;
+        window.requestAnimationFrame(draw);
+      }
+    });
+    window.requestAnimationFrame(draw);
+  }
 })();
