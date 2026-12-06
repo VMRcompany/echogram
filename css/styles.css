@@ -1112,3 +1112,15 @@ body.dev-page p { text-shadow: none; }
   .dev-share-row { flex-direction: column; }
   .dev-share button { width: 100%; }
 }
+
+.snow-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .snow-layer { display: none; }
+}
