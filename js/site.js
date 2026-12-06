@@ -161,35 +161,47 @@
     return false;
   }
 
-  if (isSnowSeason(new Date()) && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  if (
+    document.body.hasAttribute("data-snow") &&
+    isSnowSeason(new Date()) &&
+    !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  ) {
     var canvas = document.createElement("canvas");
     canvas.className = "snow-layer";
     canvas.setAttribute("aria-hidden", "true");
     document.body.appendChild(canvas);
-    document.body.classList.add("snow-on");
 
     var ctx = canvas.getContext("2d");
     var flakes = [];
     var width = 0;
     var height = 0;
     var running = true;
+    var wind = 0;
+    var windTarget = 0;
+    var windTimer = 0;
     var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var last = 0;
 
     function flakeCount() {
-      return Math.max(48, Math.min(140, Math.round((width * height) / 14000)));
+      return Math.max(36, Math.min(90, Math.round((width * height) / 22000)));
     }
 
     function makeFlake(spawnTop) {
-      var size = 1.2 + Math.random() * 3.8;
+      var depth = Math.random();
+      var size = 0.7 + depth * 3.4 + Math.random() * 0.8;
       return {
         x: Math.random() * width,
-        y: spawnTop ? -20 - Math.random() * height * 0.2 : Math.random() * height,
+        y: spawnTop ? -30 - Math.random() * 80 : Math.random() * height,
         r: size,
-        speed: 0.45 + size * 0.35 + Math.random() * 0.8,
-        drift: (Math.random() - 0.5) * 0.55,
+        depth: depth,
+        speed: 0.28 + depth * 1.15 + Math.random() * 0.25,
+        sway: 0.2 + depth * 0.9,
         wobble: Math.random() * Math.PI * 2,
-        wobbleSpeed: 0.01 + Math.random() * 0.02,
-        alpha: 0.35 + Math.random() * 0.55
+        wobbleSpeed: 0.006 + Math.random() * 0.018,
+        spin: Math.random() * Math.PI * 2,
+        spinSpeed: (Math.random() - 0.5) * 0.03,
+        alpha: 0.18 + depth * 0.55,
+        soft: 1.6 + depth * 2.4
       };
     }
 
@@ -202,39 +214,72 @@
       canvas.style.height = height + "px";
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       var count = flakeCount();
-      if (flakes.length === 0) {
+      if (!flakes.length) {
         for (var i = 0; i < count; i++) flakes.push(makeFlake(false));
       } else if (flakes.length < count) {
         while (flakes.length < count) flakes.push(makeFlake(true));
-      } else if (flakes.length > count) {
+      } else {
         flakes.length = count;
       }
     }
 
-    function draw() {
+    function drawFlake(flake) {
+      var fade = 1;
+      if (flake.y > height - 70) fade = Math.max(0, (height - flake.y) / 70);
+      var alpha = flake.alpha * fade;
+      if (alpha <= 0.01) return;
+
+      var glow = ctx.createRadialGradient(flake.x, flake.y, 0, flake.x, flake.y, flake.r * flake.soft);
+      glow.addColorStop(0, "rgba(255,255,255," + Math.min(0.95, alpha + 0.25) + ")");
+      glow.addColorStop(0.35, "rgba(255,255,255," + alpha + ")");
+      glow.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.beginPath();
+      ctx.fillStyle = glow;
+      ctx.arc(flake.x, flake.y, flake.r * flake.soft, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (flake.depth > 0.45) {
+        ctx.save();
+        ctx.translate(flake.x, flake.y);
+        ctx.rotate(flake.spin);
+        ctx.scale(1 + Math.sin(flake.wobble) * 0.18, 1);
+        var core = ctx.createRadialGradient(0, 0, 0, 0, 0, flake.r);
+        core.addColorStop(0, "rgba(255,255,255," + Math.min(1, alpha + 0.35) + ")");
+        core.addColorStop(1, "rgba(255,255,255,0)");
+        ctx.beginPath();
+        ctx.fillStyle = core;
+        ctx.arc(0, 0, flake.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    function draw(now) {
       if (!running) return;
+      var dt = last ? Math.min(32, now - last) / 16.67 : 1;
+      last = now;
+
+      windTimer -= dt;
+      if (windTimer <= 0) {
+        windTarget = (Math.random() - 0.5) * 0.9;
+        windTimer = 180 + Math.random() * 260;
+      }
+      wind += (windTarget - wind) * 0.01 * dt;
+
       ctx.clearRect(0, 0, width, height);
       for (var i = 0; i < flakes.length; i++) {
         var flake = flakes[i];
-        flake.wobble += flake.wobbleSpeed;
-        flake.y += flake.speed;
-        flake.x += flake.drift + Math.sin(flake.wobble) * 0.35;
-        if (flake.y - flake.r > height) {
-          flake.y = -10 - Math.random() * 40;
+        flake.wobble += flake.wobbleSpeed * dt;
+        flake.spin += flake.spinSpeed * dt;
+        flake.y += flake.speed * dt;
+        flake.x += (wind * (0.35 + flake.depth) + Math.sin(flake.wobble) * flake.sway) * dt;
+        if (flake.y - flake.r > height + 10) {
+          flake.y = -20 - Math.random() * 60;
           flake.x = Math.random() * width;
         }
-        if (flake.x < -20) flake.x = width + 10;
-        if (flake.x > width + 20) flake.x = -10;
-        ctx.beginPath();
-        ctx.fillStyle = "rgba(255, 255, 255," + flake.alpha + ")";
-        ctx.arc(flake.x, flake.y, flake.r, 0, Math.PI * 2);
-        ctx.fill();
-        if (flake.r > 2.6) {
-          ctx.beginPath();
-          ctx.fillStyle = "rgba(255, 255, 255," + Math.min(0.95, flake.alpha + 0.2) + ")";
-          ctx.arc(flake.x - flake.r * 0.2, flake.y - flake.r * 0.2, flake.r * 0.35, 0, Math.PI * 2);
-          ctx.fill();
-        }
+        if (flake.x < -40) flake.x = width + 20;
+        if (flake.x > width + 40) flake.x = -20;
+        drawFlake(flake);
       }
       window.requestAnimationFrame(draw);
     }
@@ -244,6 +289,7 @@
     document.addEventListener("visibilitychange", function () {
       if (document.hidden) {
         running = false;
+        last = 0;
       } else if (!running) {
         running = true;
         window.requestAnimationFrame(draw);
