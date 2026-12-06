@@ -1,6 +1,7 @@
 {
-  "tag": "2026.0.15 (Extra Global)",
-  "name": "Echogram-2026.0.15.Extra.Global.apk",
-  "file": "https://github.com/VMRcompany/echogram/releases/download/2026.0.15-Extra-Global/Echogram-2026.0.15.Extra.Global.apk",
-  "size": 398917907
+  "tag": "2026.0.16",
+  "name": "Echogram-2026.0.16.apk",
+  "file": "https://github.com/VMRcompany/echogram/releases/download/2026.0.16/Echogram-2026.0.16.apk",
+  "size": 399086366,
+  "sha256": "b97234cef57b92b4244ceec90868b6fa7df3b68086155e510b0696df45aaf9cb"
 }
